@@ -188,6 +188,33 @@ describe('AHP', () => {
     closeTo(result.ranking[1].score, 0.3125, 1e-6);
     expect(result.steps.filter((step) => step.title.includes('alternative matrix'))).toHaveLength(2);
   });
+
+  it('matches the published 1000minds/Saaty smartphone example', () => {
+    const textbook: DecisionProblem = {
+      criteria: [
+        { id: 'camera', name: 'Camera', weight: 1, type: 'benefit' },
+        { id: 'storage', name: 'Storage', weight: 1, type: 'benefit' },
+        { id: 'looks', name: 'Looks', weight: 1, type: 'benefit' },
+        { id: 'price', name: 'Price', weight: 1, type: 'cost' },
+      ],
+      alternatives: ['Phone X', 'Phone Y', 'Phone Z'],
+      matrix: [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]],
+      ahpMode: 'full',
+      ahpMatrix: [[1, 1 / 5, 3, 4], [5, 1, 9, 7], [1 / 3, 1 / 9, 1, 2], [1 / 4, 1 / 7, 1 / 2, 1]],
+      ahpAlternativeMatrices: [
+        [[1, 2, 6], [1 / 2, 1, 3], [1 / 6, 1 / 3, 1]],
+        [[1, 1 / 4, 1 / 8], [4, 1, 1 / 2], [8, 2, 1]],
+        [[1, 3, 9], [1 / 3, 1, 3], [1 / 9, 1 / 3, 1]],
+        [[1, 5, 5], [1 / 5, 1, 1], [1 / 5, 1, 1]],
+      ],
+    };
+    const result = ahp(textbook);
+    expect(result.ranking.map((row) => row.alternative)).toEqual(['Phone Z', 'Phone Y', 'Phone X']);
+    closeTo(result.ranking.find((row) => row.alternative === 'Phone X')!.score, 0.265125398699, 1e-6);
+    closeTo(result.ranking.find((row) => row.alternative === 'Phone Y')!.score, 0.290351316274, 1e-6);
+    closeTo(result.ranking.find((row) => row.alternative === 'Phone Z')!.score, 0.444523285027, 1e-6);
+    expect(result.consistency!.consistent).toBe(true);
+  });
 });
 
 describe('presets', () => {

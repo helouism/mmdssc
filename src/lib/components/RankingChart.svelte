@@ -7,6 +7,7 @@
   let { results }: { results: MethodResult[] } = $props();
   let canvas: HTMLCanvasElement | undefined = $state();
   let chart: ChartInstance | null = null;
+  let chartReady = $state(false);
   let createChart: ((canvas: HTMLCanvasElement, config: ChartConfiguration) => ChartInstance) | null = null;
 
   function configuration(value: MethodResult[]): ChartConfiguration {
@@ -22,12 +23,13 @@
       Chart.register(...registerables);
       createChart = (target, config) => new Chart(target, config);
       chart = createChart(canvas, configuration(results));
+      chartReady = true;
     });
     return () => { disposed = true; chart?.destroy(); chart = null; };
   });
 
   $effect(() => {
-    if (!chart) return;
+    if (!chartReady || !chart) return;
     chart.data = configuration(results).data;
     chart.update();
   });
