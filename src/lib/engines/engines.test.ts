@@ -166,6 +166,41 @@ describe('AHP', () => {
       closeTo(product, lambda * w[i], 1e-3);
     });
   });
+  it('computes full AHP global priorities from per-criterion alternative matrices', () => {
+    const full: DecisionProblem = {
+      criteria: [
+        { id: 'c1', name: 'Quality', weight: 1, type: 'benefit' },
+        { id: 'c2', name: 'Cost', weight: 1, type: 'cost' },
+      ],
+      alternatives: ['A', 'B'],
+      matrix: [[1, 1], [1, 1]],
+      ahpMode: 'full',
+      ahpMatrix: [[1, 3], [1 / 3, 1]],
+      ahpAlternativeMatrices: [
+        [[1, 5], [1 / 5, 1]],
+        [[1, 1 / 3], [3, 1]],
+      ],
+    };
+    const result = ahp(full);
+    expect(result.label).toBe('AHP (Full)');
+    expect(result.ranking.map((row) => row.alternative)).toEqual(['A', 'B']);
+    closeTo(result.ranking[0].score, 0.6875, 1e-6);
+    closeTo(result.ranking[1].score, 0.3125, 1e-6);
+    expect(result.steps.filter((step) => step.title.includes('alternative matrix'))).toHaveLength(2);
+  });
+});
+
+describe('presets', () => {
+  it('provides three complete datasets with a stable sample ranking', async () => {
+    const { DATASET_PRESETS } = await import('../store');
+    expect(DATASET_PRESETS).toHaveLength(3);
+    for (const preset of DATASET_PRESETS) {
+      expect(preset.problem.criteria.length).toBeGreaterThanOrEqual(2);
+      expect(preset.problem.alternatives.length).toBeGreaterThanOrEqual(2);
+    }
+    const employee = DATASET_PRESETS[0].problem as DecisionProblem;
+    expect(saw(employee).ranking.map((row) => row.alternative)).toEqual(['Blair', 'Alex', 'Casey']);
+  });
 });
 
 describe('runAll', () => {

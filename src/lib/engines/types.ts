@@ -17,6 +17,10 @@ export interface DecisionProblem {
   matrix: number[][];
   /** AHP only: reciprocal criteria pairwise matrix (n x n, Saaty 1-9). */
   ahpMatrix?: number[][];
+  /** AHP full mode: one reciprocal alternatives matrix per criterion. */
+  ahpAlternativeMatrices?: number[][][];
+  /** Hybrid applies criteria priorities to performance; full uses alternative matrices. */
+  ahpMode?: 'hybrid' | 'full';
 }
 
 export interface RankingRow {

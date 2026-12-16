@@ -27,6 +27,7 @@ export function defaultProblem(): DecisionProblem {
       [9, 6000, 6],
     ],
     ahpMatrix: deriveAhpMatrix([0.5, 0.3, 0.2]),
+    ahpMode: 'hybrid',
   };
 }
 
@@ -56,7 +57,17 @@ function normaliseShape(problem: DecisionProblem): DecisionProblem {
   const matrix = Array.from({ length: m }, (_, i) =>
     Array.from({ length: n }, (_, j) => problem.matrix[i]?.[j] ?? 0),
   );
-  return { ...problem, matrix, ahpMatrix: syncAhpMatrix(problem) };
+  const ahpAlternativeMatrices = Array.from({ length: n }, (_, criterionIndex) => {
+    const previous = problem.ahpAlternativeMatrices?.[criterionIndex] ?? [];
+    return Array.from({ length: m }, (_, i) =>
+      Array.from({ length: m }, (_, j) => {
+        if (i === j) return 1;
+        const value = previous[i]?.[j];
+        return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 1;
+      }),
+    );
+  });
+  return { ...problem, matrix, ahpMatrix: syncAhpMatrix(problem), ahpAlternativeMatrices };
 }
 
 function loadInitial(): DecisionProblem {
@@ -139,6 +150,7 @@ export function removeCriterion(id: string): void {
       ahpMatrix: draft.ahpMatrix
         ?.filter((_, i) => i !== index)
         .map((row) => row.filter((_, j) => j !== index)),
+      ahpAlternativeMatrices: draft.ahpAlternativeMatrices?.filter((_, i) => i !== index),
     };
   });
 }
@@ -171,7 +183,14 @@ export function moveCriterion(id: string, direction: -1 | 1): void {
       return row;
     });
 
-    return { ...draft, criteria, matrix, ahpMatrix };
+    const ahpAlternativeMatrices = draft.ahpAlternativeMatrices?.map((matrix) => {
+      const next = matrix.map((row) => [...row]);
+      [next[index], next[target]] = [next[target], next[index]];
+      for (const row of next) [row[index], row[target]] = [row[target], row[index]];
+      return next;
+    });
+
+    return { ...draft, criteria, matrix, ahpMatrix, ahpAlternativeMatrices };
   });
 }
 
@@ -180,6 +199,10 @@ export function addAlternative(): void {
     ...draft,
     alternatives: [...draft.alternatives, `A${draft.alternatives.length + 1}`],
     matrix: [...draft.matrix, Array.from({ length: draft.criteria.length }, () => 0)],
+    ahpAlternativeMatrices: draft.ahpAlternativeMatrices?.map((matrix) => [
+      ...matrix.map((row) => [...row, 1]),
+      Array.from({ length: draft.alternatives.length + 1 }, (_, j) => j === draft.alternatives.length ? 1 : 1),
+    ]),
   }));
 }
 
@@ -195,6 +218,7 @@ export function removeAlternative(index: number): void {
     ...draft,
     alternatives: draft.alternatives.filter((_, i) => i !== index),
     matrix: draft.matrix.filter((_, i) => i !== index),
+    ahpAlternativeMatrices: draft.ahpAlternativeMatrices?.map((matrix) => matrix.filter((_, i) => i !== index).map((row) => row.filter((_, j) => j !== index))),
   }));
 }
 
@@ -205,6 +229,10 @@ export function setCell(alternativeIndex: number, criterionIndex: number, value:
       i === alternativeIndex ? row.map((cell, j) => (j === criterionIndex ? value : cell)) : row,
     ),
   }));
+}
+
+export function setAhpMode(mode: 'hybrid' | 'full'): void {
+  problem.update((current) => ({ ...current, ahpMode: mode }));
 }
 
 export function setAhpCell(i: number, j: number, value: number): void {
@@ -219,6 +247,47 @@ export function setAhpCell(i: number, j: number, value: number): void {
     next[i][j] = value;
     next[j][i] = value === 0 ? 0 : 1 / value;
     return { ...draft, ahpMatrix: next.slice(0, n).map((row) => row.slice(0, n)) };
+  });
+}
+
+export function setAhpAlternativeCell(criterionIndex: number, i: number, j: number, value: number): void {
+  update((draft) => {
+    const count = draft.alternatives.length;
+    const matrices = draft.ahpAlternativeMatrices?.map((matrix) => matrix.map((row) => [...row])) ?? [];
+    while (matrices.length < draft.criteria.length) {
+      matrices.push(Array.from({ length: count }, (_, row) => Array.from({ length: count }, (_, col) => row === col ? 1 : 1)));
+    }
+    const matrix = matrices[criterionIndex].map((row) => [...row]);
+    if (i === j) matrix[i][j] = 1;
+    else {
+      matrix[i][j] = value;
+      matrix[j][i] = value === 0 ? 0 : 1 / value;
+    }
+    matrices[criterionIndex] = matrix;
+    return { ...draft, ahpAlternativeMatrices: matrices };
+  });
+}
+
+export interface DatasetPreset {
+  id: string;
+  name: string;
+  problem: Omit<DecisionProblem, 'criteria'> & { criteria: Omit<Criterion, 'id'>[] };
+}
+
+export const DATASET_PRESETS: DatasetPreset[] = [
+  { id: 'employee-selection', name: 'Employee selection', problem: { criteria: [{ name: 'Experience', weight: 4, type: 'benefit' }, { name: 'Interview', weight: 3, type: 'benefit' }, { name: 'Salary expectation', weight: 2, type: 'cost' }], alternatives: ['Alex', 'Blair', 'Casey'], matrix: [[8, 7, 70], [6, 9, 60], [9, 6, 80]] } },
+  { id: 'supplier-evaluation', name: 'Supplier evaluation', problem: { criteria: [{ name: 'Quality', weight: 5, type: 'benefit' }, { name: 'Price', weight: 3, type: 'cost' }, { name: 'Delivery', weight: 2, type: 'benefit' }], alternatives: ['Northstar', 'Acme', 'Pioneer'], matrix: [[92, 105, 8], [85, 90, 7], [88, 98, 9]] } },
+  { id: 'laptop-purchase', name: 'Laptop purchase', problem: { criteria: [{ name: 'Performance', weight: 5, type: 'benefit' }, { name: 'Battery', weight: 3, type: 'benefit' }, { name: 'Price', weight: 4, type: 'cost' }], alternatives: ['Atlas', 'Nova', 'Vertex'], matrix: [[88, 10, 1400], [78, 14, 1100], [95, 8, 1750]] } },
+];
+
+export function loadPreset(id: string): void {
+  const preset = DATASET_PRESETS.find((candidate) => candidate.id === id);
+  if (!preset) return;
+  loadProblem({
+    ...preset.problem,
+    criteria: preset.problem.criteria.map((criterion) => ({ ...criterion, id: uid() })),
+    ahpMatrix: deriveAhpMatrix(preset.problem.criteria.map((criterion) => criterion.weight)),
+    ahpMode: 'hybrid',
   });
 }
 

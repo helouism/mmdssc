@@ -14,7 +14,7 @@
     error = '';
     try {
       const buffer = await file.arrayBuffer();
-      const parsed = problemFromWorkbook(buffer);
+      const parsed = await problemFromWorkbook(buffer);
       if (parsed) {
         preview = parsed;
       } else {
@@ -32,8 +32,8 @@
     preview = null;
   }
 
-  function doExport() {
-    exportWorkbook($problem, runAll($problem));
+  async function doExport() {
+    await exportWorkbook($problem, runAll($problem));
   }
 </script>
 
