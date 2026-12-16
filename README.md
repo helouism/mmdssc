@@ -22,6 +22,8 @@ persistence happen in the browser.
 - Criteria weights (auto-normalised) and a benefit/cost attribute per criterion.
 - Editable performance matrix with keyboard navigation and paste-from-Excel.
 - AHP criteria pairwise matrix with automatic reciprocal sync and a consistency badge.
+- Full AHP mode with one alternative pairwise matrix per criterion, local priorities, and per-matrix consistency metrics.
+- Three built-in decision templates: Employee selection, Supplier evaluation, and Laptop purchase.
 - Step-by-step audit: raw matrix, weights, normalised/utility/S matrices, weighted scores.
 - Cross-method comparison table and grouped bar chart (rank reversals at a glance).
 - Import/export `.xlsx` and `.csv` (multi-sheet export: `Input_Data`, `Normalized_Matrix`,
@@ -60,6 +62,5 @@ Alternative 2 | 7           | 90
 
 - Engines are pure TypeScript under `src/lib/engines/`; `mathjs` from the original PRD stack was
   dropped because the required linear algebra is small and dependency-free.
-- AHP scores alternatives in **hybrid rating** mode (AHP criteria weights on the normalised
-  performance matrix). Full pairwise alternative matrices per criterion are not in this version.
+- AHP supports both hybrid rating and full pairwise alternative modes; the latter requires one alternative matrix per criterion.
 - SMART assigns utility 1 to every row of a constant column, so that criterion is neutral.
