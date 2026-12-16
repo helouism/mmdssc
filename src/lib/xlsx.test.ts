@@ -1,18 +1,18 @@
-import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import { buildWorkbook, parseSheet, problemFromWorkbook } from './xlsx';
 import { defaultProblem } from './store';
 
-function roundTrip(problem: ReturnType<typeof defaultProblem>) {
-  const workbook = buildWorkbook(problem, []);
+async function roundTrip(problem: ReturnType<typeof defaultProblem>) {
+  const workbook = await buildWorkbook(problem, []);
+  const XLSX = await import('xlsx');
   const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
   return problemFromWorkbook(buffer);
 }
 
 describe('spreadsheet round trip', () => {
-  it('restores criteria, weights, types and the matrix', () => {
+  it('restores criteria, weights, types and the matrix', async () => {
     const problem = defaultProblem();
-    const restored = roundTrip(problem);
+    const restored = await roundTrip(problem);
 
     expect(restored).not.toBeNull();
     expect(restored!.alternatives).toEqual(problem.alternatives);
@@ -28,8 +28,8 @@ describe('spreadsheet round trip', () => {
     expect(restored!.matrix).toEqual(problem.matrix);
   });
 
-  it('assigns fresh criterion ids so a re-import cannot collide', () => {
-    const restored = roundTrip(defaultProblem());
+  it('assigns fresh criterion ids so a re-import cannot collide', async () => {
+    const restored = await roundTrip(defaultProblem());
     expect(new Set(restored!.criteria.map((c) => c.id)).size).toBe(
       restored!.criteria.length,
     );
